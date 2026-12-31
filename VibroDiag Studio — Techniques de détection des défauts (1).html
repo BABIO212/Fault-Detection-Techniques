@@ -1,0 +1,1545 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VibroDiag Studio — Techniques de détection des défauts</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Cairo (Arabic), Inter & JetBrains Mono (Technical LTR) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#090d16',
+            panel: '#111827',
+            borderDark: '#1f2937',
+            cyanAccent: '#06b6d4',
+            amberAccent: '#f59e0b',
+            emeraldAccent: '#10b981',
+            crimsonAccent: '#ef4444',
+          },
+          fontFamily: {
+            ar: ['Cairo', 'sans-serif'],
+            sans: ['Inter', 'Cairo', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      background-color: #090d16;
+      color: #e5e7eb;
+      font-family: 'Cairo', 'Inter', sans-serif;
+      background-image:
+        radial-gradient(circle at 12% 8%, rgba(6, 182, 212, 0.08), transparent 28%),
+        radial-gradient(circle at 88% 12%, rgba(16, 185, 129, 0.05), transparent 25%);
+      min-height: 100vh;
+    }
+    .ltr {
+      direction: ltr;
+      unicode-bidi: isolate;
+      font-family: 'Inter', sans-serif;
+    }
+    .mono {
+      direction: ltr;
+      unicode-bidi: isolate;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .card {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 1rem;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    .card-hover {
+      transition: all 0.2s ease;
+    }
+    .card-hover:hover {
+      border-color: rgba(6, 182, 212, 0.55);
+      transform: translateY(-2px);
+    }
+    .tab-btn {
+      transition: all 0.2s ease;
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.2), rgba(6, 182, 212, 0.06));
+      border-color: #06b6d4;
+      color: #67e8f9;
+      box-shadow: 0 0 18px rgba(6, 182, 212, 0.16);
+    }
+    .preset-btn.active {
+      background: rgba(6, 182, 212, 0.18);
+      border-color: #06b6d4;
+      color: #67e8f9;
+    }
+    .tree-node {
+      transition: all 0.2s ease;
+    }
+    .tree-node.active {
+      ring: 2px;
+      border-color: #06b6d4 !important;
+      box-shadow: 0 0 16px rgba(6, 182, 212, 0.25);
+    }
+    canvas {
+      display: block;
+      width: 100%;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #090d16; }
+    ::-webkit-scrollbar-thumb { background: #1f2937; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #374151; }
+    /* Range slider styling */
+    input[type="range"] {
+      accent-color: #06b6d4;
+    }
+  </style>
+</head>
+<body class="overflow-x-hidden">
+
+  <!-- Persistent Top Command Header -->
+  <header class="sticky top-0 z-50 bg-[#090d16]/90 backdrop-blur-md border-b border-gray-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500/20 to-emerald-500/20 border border-cyan-500/40 flex items-center justify-center shadow-lg shadow-cyan-500/10">
+          <svg class="w-6 h-6 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M2 12h3l2.5-6 4 12 3-8 2 4 2-2h3.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white flex items-center gap-2">
+            <span class="ltr font-mono text-cyan-400">VibroDiag Studio</span>
+          </h1>
+          <p class="text-[11px] sm:text-xs text-gray-400">
+            <span class="ltr">Techniques de détection des défauts</span> • جامعة فرحات عباس سطيف 1
+          </p>
+        </div>
+      </div>
+
+      <!-- Countdown & Mastery Pill -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div class="px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span>الامتحان:</span>
+          <span id="examCountdown" class="mono font-bold">--j --h --m</span>
+        </div>
+
+        <div class="px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center gap-2">
+          <span>التحكم:</span>
+          <span id="masteryPill" class="mono font-bold">0%</span>
+          <div class="w-16 h-1.5 bg-gray-800 rounded-full overflow-hidden hidden sm:block">
+            <div id="masteryBar" class="h-full bg-emerald-400 transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="max-w-7xl mx-auto px-4 sm:px-6 pb-3 flex gap-2 overflow-x-auto no-scrollbar">
+      <button data-tab="mod1" class="tab-btn active shrink-0 px-3.5 py-2 rounded-xl border border-gray-800 bg-gray-900/70 text-xs sm:text-sm font-semibold text-gray-300 flex items-center gap-2">
+        <span class="mono text-[11px] px-1.5 py-0.5 rounded bg-gray-800 text-cyan-400">01</span>
+        <span>الاستراتيجيات والمراقبة</span>
+      </button>
+      <button data-tab="mod2" class="tab-btn shrink-0 px-3.5 py-2 rounded-xl border border-gray-800 bg-gray-900/70 text-xs sm:text-sm font-semibold text-gray-300 flex items-center gap-2">
+        <span class="mono text-[11px] px-1.5 py-0.5 rounded bg-gray-800 text-cyan-400">02</span>
+        <span>مختبر الاهتزازات و FFT</span>
+      </button>
+      <button data-tab="mod3" class="tab-btn shrink-0 px-3.5 py-2 rounded-xl border border-gray-800 bg-gray-900/70 text-xs sm:text-sm font-semibold text-gray-300 flex items-center gap-2">
+        <span class="mono text-[11px] px-1.5 py-0.5 rounded bg-gray-800 text-cyan-400">03</span>
+        <span>أطلس الأعطال</span>
+      </button>
+      <button data-tab="mod4" class="tab-btn shrink-0 px-3.5 py-2 rounded-xl border border-gray-800 bg-gray-900/70 text-xs sm:text-sm font-semibold text-gray-300 flex items-center gap-2">
+        <span class="mono text-[11px] px-1.5 py-0.5 rounded bg-gray-800 text-cyan-400">04</span>
+        <span>حاسبات المهندس</span>
+      </button>
+      <button data-tab="mod5" class="tab-btn shrink-0 px-3.5 py-2 rounded-xl border border-gray-800 bg-gray-900/70 text-xs sm:text-sm font-semibold text-gray-300 flex items-center gap-2">
+        <span class="mono text-[11px] px-1.5 py-0.5 rounded bg-gray-800 text-cyan-400">05</span>
+        <span>محاكي الامتحان والكويز</span>
+      </button>
+    </nav>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- ==================== MODULE 1 ==================== -->
+    <section id="mod1" class="module-panel space-y-6">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <span class="mono text-xs text-cyan-400 uppercase tracking-wider">Chapitre 01</span>
+          <h2 class="text-xl sm:text-2xl font-bold text-white mt-0.5">استراتيجيات الصيانة وتقنيات المراقبة (<span class="ltr text-cyan-300">Stratégies & Surveillance</span>)</h2>
+        </div>
+        <button onclick="markTopicMastered('mod1')" class="px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-semibold transition">
+          ✓ تحديد الفصل كمُتقَن
+        </button>
+      </div>
+
+      <!-- Interactive Decision Tree -->
+      <div class="card p-5 space-y-5">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <h3 class="text-base font-bold text-white">1. شجرة اتخاذ القرار في الصيانة (<span class="ltr text-cyan-400 text-sm">Arbre de décision</span>)</h3>
+          <span class="text-xs text-gray-400">اضغط على أي عقدة لعرض التعريف والأمثلة الصناعية</span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <!-- Tree Diagram -->
+          <div class="lg:col-span-7 space-y-4">
+            <div class="flex justify-center">
+              <button onclick="selectStrategy('root')" data-strat="root" class="tree-node active px-5 py-2.5 rounded-xl bg-gray-800 border-2 border-cyan-500 text-white font-bold text-sm shadow">
+                هل حدث عطل؟ (<span class="ltr text-amber-400">Défaillance ?</span>)
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <!-- OUI -> Corrective -->
+              <div class="p-3.5 rounded-xl bg-red-950/20 border border-red-500/30 space-y-3">
+                <button onclick="selectStrategy('corrective')" data-strat="corrective" class="tree-node w-full px-3 py-2 rounded-lg bg-red-500/15 border border-red-500/40 text-red-200 font-bold text-sm">
+                  نعم (OUI) ← <span class="ltr">Maintenance corrective</span>
+                </button>
+                <div class="space-y-2 pr-2 border-r-2 border-red-500/30">
+                  <button onclick="selectStrategy('palliative')" data-strat="palliative" class="tree-node w-full text-right px-3 py-2 rounded-lg bg-gray-900/90 border border-gray-700 hover:border-red-400 text-xs sm:text-sm text-gray-200">
+                    • <span class="ltr font-semibold text-red-300">Palliative</span> (إسعافية / مؤقتة)
+                  </button>
+                  <button onclick="selectStrategy('curative')" data-strat="curative" class="tree-node w-full text-right px-3 py-2 rounded-lg bg-gray-900/90 border border-gray-700 hover:border-red-400 text-xs sm:text-sm text-gray-200">
+                    • <span class="ltr font-semibold text-red-300">Curative</span> (علاجية / نهائية)
+                  </button>
+                  <button onclick="selectStrategy('amelioration')" data-strat="amelioration" class="tree-node w-full text-right px-3 py-2 rounded-lg bg-gray-900/90 border border-gray-700 hover:border-red-400 text-xs sm:text-sm text-gray-200">
+                    • <span class="ltr font-semibold text-red-300">Curative d'amélioration</span> (تحسينية)
+                  </button>
+                </div>
+              </div>
+
+              <!-- NON -> Préventive -->
+              <div class="p-3.5 rounded-xl bg-emerald-950/20 border border-emerald-500/30 space-y-3">
+                <button onclick="selectStrategy('preventive')" data-strat="preventive" class="tree-node w-full px-3 py-2 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 font-bold text-sm">
+                  لا (NON) ← <span class="ltr">Maintenance préventive</span>
+                </button>
+                <div class="space-y-2 pr-2 border-r-2 border-emerald-500/30">
+                  <button onclick="selectStrategy('systematique')" data-strat="systematique" class="tree-node w-full text-right px-3 py-2 rounded-lg bg-gray-900/90 border border-gray-700 hover:border-emerald-400 text-xs sm:text-sm text-gray-200">
+                    • <span class="ltr font-semibold text-emerald-300">Systématique</span> (دورية / وفق جدول زمني)
+                  </button>
+                  <button onclick="selectStrategy('conditionnelle')" data-strat="conditionnelle" class="tree-node w-full text-right px-3 py-2 rounded-lg bg-gray-900/90 border border-gray-700 hover:border-emerald-400 text-xs sm:text-sm text-gray-200">
+                    • <span class="ltr font-semibold text-emerald-300">Conditionnelle</span> (شرطية / بالمراقبة)
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Detail Panel -->
+          <div id="strategyDetail" class="lg:col-span-5 p-4 rounded-xl bg-gray-900/80 border border-gray-700 space-y-3 min-h-[210px]">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- 8-Pillar CBM Explorer -->
+      <div class="card p-5 space-y-4">
+        <h3 class="text-base font-bold text-white">2. مستكشف ركائز المراقبة الشرطية الثمانية (<span class="ltr text-cyan-400 text-sm">8 Piliers de la Maintenance Conditionnelle</span>)</h3>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5" id="pillarButtons">
+          <!-- Populated by JS -->
+        </div>
+
+        <div id="pillarDetail" class="p-4 sm:p-5 rounded-xl bg-gray-900/80 border border-gray-700 space-y-4">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Side-by-side Comparison Table: Vibrations vs EA -->
+      <div class="card p-5 space-y-4 overflow-hidden">
+        <h3 class="text-base font-bold text-white">3. مقارنة شاملة: التحليل الاهتزازي (<span class="ltr text-cyan-400">Analyse vibratoire</span>) مقابل الانبعاث الصوتي (<span class="ltr text-amber-400">Émission acoustique EA</span>)</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-right text-xs sm:text-sm border-collapse">
+            <thead>
+              <tr class="bg-gray-900 text-gray-300 border-b border-gray-700">
+                <th class="p-3 font-bold">المعيار (<span class="ltr">Critère</span>)</th>
+                <th class="p-3 font-bold text-cyan-300"><span class="ltr">Analyse vibratoire (0–25 kHz)</span></th>
+                <th class="p-3 font-bold text-amber-300"><span class="ltr">Émission acoustique EA (20 kHz–MHz)</span></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-800 text-gray-300">
+              <tr class="hover:bg-gray-800/40">
+                <td class="p-3 font-semibold text-white">المبدأ (<span class="ltr">Principe</span>)</td>
+                <td class="p-3">قياس الاستجابة الميكانيكية (إزاحة، سرعة، تسارع) الناتجة عن قوى ديناميكية داخل الآلة.</td>
+                <td class="p-3">كشف الموجات المرنة العابرة عالية التردد الناتجة عن تحرير طاقة موضعية (تشقق، احتكاك، تآكل).</td>
+              </tr>
+              <tr class="hover:bg-gray-800/40">
+                <td class="p-3 font-semibold text-white">الحساسات (<span class="ltr">Capteurs</span>)</td>
+                <td class="p-3">Accéléromètres piézoélectriques، مجسات سرعة أو تقارب (<span class="ltr">Proximètres</span>).</td>
+                <td class="p-3">Capteurs piézoélectriques résonnants أو واسعة النطاق شديدة الحساسية.</td>
+              </tr>
+              <tr class="hover:bg-gray-800/40">
+                <td class="p-3 font-semibold text-white">نطاق التردد (<span class="ltr">Fréquence</span>)</td>
+                <td class="p-3"><span class="mono text-cyan-300">0 – 25 kHz</span> (مناسب للسرعات المتوسطة والعالية).</td>
+                <td class="p-3"><span class="mono text-amber-300">20 kHz – 1 MHz+</span> (بعيد عن الضوضاء الميكانيكية المنخفضة).</td>
+              </tr>
+              <tr class="hover:bg-gray-800/40">
+                <td class="p-3 font-semibold text-white">المعالجة (<span class="ltr">Traitement</span>)</td>
+                <td class="p-3"><span class="ltr">FFT, Enveloppe, RMS, Kurtosis, Facteur de crête</span>.</td>
+                <td class="p-3">عدّ النبضات (<span class="ltr">Comptage</span>)، الطاقة (<span class="ltr">Énergie</span>)، السعة، وزمن الصعود (<span class="ltr">Hétérodynage</span>).</td>
+              </tr>
+              <tr class="hover:bg-gray-800/40">
+                <td class="p-3 font-semibold text-white">التطبيقات (<span class="ltr">Applications</span>)</td>
+                <td class="p-3">Balourd، Délignage، Desserrage، Engrenages، Roulements (مراحل متوسطة إلى متقدمة).</td>
+                <td class="p-3">بدايات التآكل والتشقق في المدحرجات، تسرب الغازات، الكافيتاسيون، نقص التزييت، والآلات البطيئة.</td>
+              </tr>
+              <tr class="hover:bg-gray-800/40">
+                <td class="p-3 font-semibold text-white">القيود (<span class="ltr">Restrictions</span>)</td>
+                <td class="p-3">أقل حساسية للمرحلة الأولية جداً للعيوب وللسرعات البطيئة جداً.</td>
+                <td class="p-3">توهين سريع للإشارة عبر المسافة والواجهات، صعوبة المعايرة المطلقة والتفسير الكمي.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MODULE 2 ==================== -->
+    <section id="mod2" class="module-panel hidden space-y-6">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <span class="mono text-xs text-cyan-400 uppercase tracking-wider">Chapitre 02</span>
+          <h2 class="text-xl sm:text-2xl font-bold text-white mt-0.5">مختبر الاهتزازات والتحليل الطيفي (<span class="ltr text-cyan-300">Labo Vibratoire & FFT</span>)</h2>
+        </div>
+        <button onclick="markTopicMastered('mod2')" class="px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-semibold transition">
+          ✓ تحديد الفصل كمُتقَن
+        </button>
+      </div>
+
+      <!-- Preset Buttons -->
+      <div class="card p-4 space-y-3">
+        <div class="text-xs text-gray-400 font-semibold">اختر حالة إشارة جاهزة للمحاكاة الفورية:</div>
+        <div class="flex flex-wrap gap-2" id="simPresets">
+          <button data-preset="harmonic" class="preset-btn active px-3 py-1.5 rounded-lg border border-gray-700 bg-gray-900 text-xs font-semibold text-gray-200">
+            سليمة توافقية (<span class="mono">Ku ≈ 1.5</span>)
+          </button>
+          <button data-preset="gaussian" class="preset-btn px-3 py-1.5 rounded-lg border border-gray-700 bg-gray-900 text-xs font-semibold text-gray-200">
+            سليمة عشوائية (<span class="mono">Ku ≈ 3.0</span>)
+          </button>
+          <button data-preset="spalling" class="preset-btn px-3 py-1.5 rounded-lg border border-gray-700 bg-gray-900 text-xs font-semibold text-gray-200">
+            <span class="ltr">Écaillage</span> مدحرجة (<span class="mono">Ku &gt; 4.0</span>)
+          </button>
+          <button data-preset="unbalance" class="preset-btn px-3 py-1.5 rounded-lg border border-gray-700 bg-gray-900 text-xs font-semibold text-gray-200">
+            <span class="ltr">Balourd (1×RPM)</span>
+          </button>
+          <button data-preset="misalign" class="preset-btn px-3 py-1.5 rounded-lg border border-gray-700 bg-gray-900 text-xs font-semibold text-gray-200">
+            <span class="ltr">Délignage parallèle (2×,3×,4×)</span>
+          </button>
+          <button data-preset="looseness" class="preset-btn px-3 py-1.5 rounded-lg border border-gray-700 bg-gray-900 text-xs font-semibold text-gray-200">
+            <span class="ltr">Desserrage (0.5×,1.5×,2.5×)</span>
+          </button>
+        </div>
+
+        <!-- Sliders -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+          <label class="block space-y-1">
+            <div class="flex justify-between text-xs">
+              <span class="text-gray-300">تردد الدوران <span class="ltr">fr</span></span>
+              <span id="valFr" class="mono text-cyan-400 font-bold">25 Hz (1500 RPM)</span>
+            </div>
+            <input id="sliderFr" type="range" min="10" max="60" step="1" value="25" class="w-full" />
+          </label>
+          <label class="block space-y-1">
+            <div class="flex justify-between text-xs">
+              <span class="text-gray-300">مستوى الضوضاء <span class="ltr">Noise</span></span>
+              <span id="valNoise" class="mono text-cyan-400 font-bold">0.05</span>
+            </div>
+            <input id="sliderNoise" type="range" min="0" max="1" step="0.02" value="0.05" class="w-full" />
+          </label>
+          <label class="block space-y-1">
+            <div class="flex justify-between text-xs">
+              <span class="text-gray-300">شدة الصدمات <span class="ltr">Shocks</span></span>
+              <span id="valShock" class="mono text-cyan-400 font-bold">0.00</span>
+            </div>
+            <input id="sliderShock" type="range" min="0" max="4" step="0.1" value="0" class="w-full" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Dual Canvas + Live Stats -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-8 space-y-4">
+          <div class="card p-4 space-y-2">
+            <div class="flex justify-between items-center text-xs">
+              <span class="font-bold text-cyan-300 ltr">Signal Temporel — x(t)</span>
+              <span class="mono text-gray-400">256 pts | Real-time</span>
+            </div>
+            <canvas id="timeCanvas" height="190" class="rounded-lg bg-[#090d16] border border-gray-800"></canvas>
+          </div>
+
+          <div class="card p-4 space-y-2">
+            <div class="flex justify-between items-center text-xs">
+              <span class="font-bold text-amber-300 ltr">Spectre Fréquentiel — FFT |X(f)|</span>
+              <span class="mono text-gray-400">0 – 6×fr</span>
+            </div>
+            <canvas id="fftCanvas" height="190" class="rounded-lg bg-[#090d16] border border-gray-800"></canvas>
+          </div>
+        </div>
+
+        <!-- Live Statistical Readouts -->
+        <div class="lg:col-span-4 card p-4 flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <h3 class="text-sm font-bold text-white border-b border-gray-800 pb-2">المؤشرات الإحصائية والزمنية الحية</h3>
+            <div class="grid grid-cols-2 gap-2.5 text-center">
+              <div class="p-2.5 rounded-lg bg-gray-900 border border-gray-800">
+                <div class="text-[11px] text-gray-400 ltr">Xc (Peak)</div>
+                <div id="statXc" class="mono text-base font-bold text-white">0.00</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-gray-900 border border-gray-800">
+                <div class="text-[11px] text-gray-400 ltr">Xcc (Pk-Pk)</div>
+                <div id="statXcc" class="mono text-base font-bold text-white">0.00</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-gray-900 border border-gray-800">
+                <div class="text-[11px] text-gray-400 ltr">RMS (σx)</div>
+                <div id="statRms" class="mono text-base font-bold text-cyan-400">0.00</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-gray-900 border border-gray-800">
+                <div class="text-[11px] text-gray-400 ltr">Variance (μ2)</div>
+                <div id="statVar" class="mono text-base font-bold text-white">0.00</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-gray-900 border border-gray-800">
+                <div class="text-[11px] text-gray-400 ltr">Facteur de crête (Fc)</div>
+                <div id="statFc" class="mono text-base font-bold text-amber-400">0.00</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-gray-900 border border-gray-800">
+                <div class="text-[11px] text-gray-400 ltr">Skewness (Sk)</div>
+                <div id="statSk" class="mono text-base font-bold text-white">0.00</div>
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-gray-900 border border-gray-700 text-center space-y-2">
+              <div class="text-xs text-gray-400 ltr">Kurtosis (Ku)</div>
+              <div id="statKu" class="mono text-3xl font-extrabold text-emerald-400">1.50</div>
+              <div id="kuBadge" class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
+                Bon harmonique (≈ 1.5)
+              </div>
+            </div>
+          </div>
+
+          <div class="text-[11px] text-gray-400 bg-gray-900/60 p-3 rounded-lg border border-gray-800 space-y-1">
+            <div class="font-bold text-gray-200 mb-1">مرجع <span class="ltr">Kurtosis (Ku)</span> من المحاضرة:</div>
+            <div class="flex justify-between"><span class="ltr">≈ 1.5</span><span class="text-emerald-400">جيد (إشارة توافقية)</span></div>
+            <div class="flex justify-between"><span class="ltr">2.8 – 3.2</span><span class="text-emerald-300">جيد (إشارة عشوائية)</span></div>
+            <div class="flex justify-between"><span class="ltr">3.2 – 4.0</span><span class="text-amber-400">مرتفع (مراقبة)</span></div>
+            <div class="flex justify-between"><span class="ltr">&gt; 4.0</span><span class="text-red-400">حرج (صدمات / عيب)</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Degradation Trend Curve & Acquisition Chain -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 card p-5 space-y-3">
+          <h3 class="text-sm sm:text-base font-bold text-white">منحنى تدهور الحالة والعتبات (<span class="ltr text-cyan-400 text-xs">Seuils & Tendance</span>)</h3>
+          <canvas id="trendCanvas" height="210" class="rounded-lg bg-[#090d16] border border-gray-800"></canvas>
+        </div>
+
+        <div class="lg:col-span-5 card p-5 space-y-4">
+          <h3 class="text-sm sm:text-base font-bold text-white">سلسلة الاكتساب (<span class="ltr text-cyan-400 text-xs">Chaîne d'acquisition</span>)</h3>
+          <div class="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-semibold ltr">
+            <span class="px-2.5 py-1.5 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-cyan-200">Capteur</span>
+            <span class="text-gray-500">→</span>
+            <span class="px-2.5 py-1.5 rounded-lg bg-gray-800 border border-gray-700 text-gray-200">Amplificateur</span>
+            <span class="text-gray-500">→</span>
+            <span class="px-2.5 py-1.5 rounded-lg bg-gray-800 border border-gray-700 text-gray-200">Filtrage</span>
+            <span class="text-gray-500">→</span>
+            <span class="px-2.5 py-1.5 rounded-lg bg-gray-800 border border-gray-700 text-gray-200">Échantillonneur / CAN</span>
+            <span class="text-gray-500">→</span>
+            <span class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-200">UC (FFT)</span>
+          </div>
+
+          <h4 class="text-xs font-bold text-gray-300 pt-2">اختيار نمط القياس (<span class="ltr">Mode de mesure</span>):</h4>
+          <div class="space-y-2 text-xs">
+            <div class="p-2.5 rounded-lg bg-gray-900 border border-gray-800 flex justify-between items-center">
+              <span class="font-semibold text-white">الإزاحة (<span class="ltr">Déplacement</span>)</span>
+              <span class="mono text-cyan-400">2 – 100 Hz</span>
+            </div>
+            <div class="p-2.5 rounded-lg bg-gray-900 border border-gray-800 flex justify-between items-center">
+              <span class="font-semibold text-white">السرعة (<span class="ltr">Vitesse</span>)</span>
+              <span class="mono text-emerald-400">jusqu'à 1000 Hz</span>
+            </div>
+            <div class="p-2.5 rounded-lg bg-gray-900 border border-gray-800 flex justify-between items-center">
+              <span class="font-semibold text-white">التسارع (<span class="ltr">Accélération</span>)</span>
+              <span class="mono text-amber-400">jusqu'à 20 000 Hz</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MODULE 3 ==================== -->
+    <section id="mod3" class="module-panel hidden space-y-6">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <span class="mono text-xs text-cyan-400 uppercase tracking-wider">Chapitre 03</span>
+          <h2 class="text-xl sm:text-2xl font-bold text-white mt-0.5">أطلس الأعطال وقواعد التشخيص (<span class="ltr text-cyan-300">Atlas des Défauts</span>)</h2>
+        </div>
+        <button onclick="markTopicMastered('mod3')" class="px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-semibold transition">
+          ✓ تحديد الفصل كمُتقَن
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" id="faultAtlasGrid">
+        <!-- Populated by JS with mini spectrum canvases -->
+      </div>
+    </section>
+
+    <!-- ==================== MODULE 4 ==================== -->
+    <section id="mod4" class="module-panel hidden space-y-6">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <span class="mono text-xs text-cyan-400 uppercase tracking-wider">Outils de Calcul</span>
+          <h2 class="text-xl sm:text-2xl font-bold text-white mt-0.5">حاسبات المهندس (<span class="ltr text-cyan-300">Calculateurs d'Ingénieur</span>)</h2>
+        </div>
+        <button onclick="markTopicMastered('mod4')" class="px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-semibold transition">
+          ✓ تحديد الأدوات كمُتقَنة
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Bearing Fault Frequencies & L10 Calculator -->
+        <div class="card p-5 space-y-4">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <h3 class="text-base font-bold text-white">حاسبة المدحرجات وعمر الخدمة <span class="mono text-cyan-400">L10</span></h3>
+              <p class="text-xs text-gray-400 ltr">SKF RoulDiag Style — BPFO / BPFI / BSF / FTF</p>
+            </div>
+            <button onclick="loadBearingPreset()" class="px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 text-xs font-semibold">
+              تحميل مثال PDF (TIM L860049)
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+            <label class="space-y-1">
+              <span class="text-gray-300">عدد الكرات/الأسطوانات (<span class="mono">n</span>)</span>
+              <input id="bN" type="number" value="23" class="w-full px-3 py-2 rounded-lg bg-gray-900 border border-gray-700 text-white mono" />
+            </label>
+            <label class="space-y-1">
+              <span class="text-gray-300">تردد الدوران (<span class="mono">fr</span>)</span>
+              <div class="flex gap-1">
+                <input id="bFr" type="number" step="0.01" value="5.37" class="w-full px-2.5 py-2 rounded-lg bg-gray-900 border border-gray-700 text-white mono" />
+                <select id="bUnit" class="px-1.5 py-2 rounded-lg bg-gray-900 border border-gray-700 text-cyan-300 mono text-[11px]">
+                  <option value="hz">Hz</option>
+                  <option value="rpm">RPM</option>
+                </select>
+              </div>
+            </label>
+            <label class="space-y-1">
+              <span class="text-gray-300">قطر الكرة (<span class="mono">DB mm</span>)</span>
+              <input id="bDB" type="number" step="0.1" value="18.2" class="w-full px-3 py-2 rounded-lg bg-gray-900 border border-gray-700 text-white mono" />
+            </label>
+            <label class="space-y-1">
+              <span class="text-gray-300">القطر الأوسط (<span class="mono">DR mm</span>)</span>
+              <input id="bDR" type="number" step="0.1" value="160.0" class="w-full px-3 py-2 rounded-lg bg-gray-900 border border-gray-700 text-white mono" />
+            </label>
+            <label class="space-y-1">
+              <span class="text-gray-300">زاوية التماس (<span class="mono">β °</span>)</span>
+              <input id="bBeta" type="number" step="0.5" value="15" class="w-full px-3 py-2 rounded-lg bg-gray-900 border border-gray-700 text-white mono" />
+            </label>
+            <label class="space-y-1">
+              <span class="text-gray-300">نوع العنصر (<span class="mono">p</span>)</span>
+              <select id="bType" class="w-full px-2.5 py-2 rounded-lg bg-gray-900 border border-gray-700 text-white text-xs">
+                <option value="3">Billes (p = 3)</option>
+                <option value="3.333">Rouleaux (p = 3.33)</option>
+              </select>
+            </label>
+            <label class="space-y-1">
+              <span class="text-gray-300">الحمولة الديناميكية (<span class="mono">C kN</span>)</span>
+              <input id="bC" type="number" step="1" value="120" class="w-full px-3 py-2 rounded-lg bg-gray-900 border border-gray-700 text-white mono" />
+            </label>
+            <label class="space-y-1 col-span-2 sm:col-span-1">
+              <span class="text-gray-300">الحمولة المكافئة (<span class="mono">P kN</span>)</span>
+              <input id="bP" type="number" step="0.5" value="15" class="w-full px-3 py-2 rounded-lg bg-gray-900 border border-gray-700 text-white mono" />
+            </label>
+          </div>
+
+          <button onclick="calculateBearing()" class="w-full py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-obsidian font-bold text-sm transition">
+            حساب ترددات الأعطال وعمر L10
+          </button>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+            <div class="p-2.5 rounded-lg bg-gray-900 border border-gray-800">
+              <div class="text-[11px] text-gray-400 mono">BPFO (Hz)</div>
+              <div id="resBPFO" class="mono text-base font-bold text-cyan-400">--</div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-gray-900 border border-gray-800">
+              <div class="text-[11px] text-gray-400 mono">BPFI (Hz)</div>
+              <div id="resBPFI" class="mono text-base font-bold text-amber-400">--</div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-gray-900 border border-gray-800">
+              <div class="text-[11px] text-gray-400 mono">BSF (Hz)</div>
+              <div id="resBSF" class="mono text-base font-bold text-emerald-400">--</div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-gray-900 border border-gray-800">
+              <div class="text-[11px] text-gray-400 mono">FTF int (Hz)</div>
+              <div id="resFTF" class="mono text-base font-bold text-purple-300">--</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+            <div class="p-3 rounded-lg bg-gray-900/70 border border-gray-800 flex justify-between">
+              <span class="text-gray-400"><span class="mono">FTF</span> (حلقة خارجية دوارة):</span>
+              <span id="resFTFout" class="mono font-bold text-white">-- Hz</span>
+            </div>
+            <div class="p-3 rounded-lg bg-emerald-950/30 border border-emerald-500/30 flex justify-between">
+              <span class="text-emerald-300">عمر <span class="mono">L10</span>:</span>
+              <span id="resL10" class="mono font-bold text-emerald-300">-- ×10⁶ rev | -- h</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Gear & Belt Frequencies Calculator -->
+        <div class="space-y-6">
+          <!-- Gear Calc -->
+          <div class="card p-5 space-y-4">
+            <h3 class="text-base font-bold text-white">حاسبة المسننات (<span class="ltr text-amber-400 text-sm">Engrenages: Fe & Fco</span>)</h3>
+            <div class="grid grid-cols-3 gap-3 text-xs">
+              <label class="space-y-1">
+                <span class="text-gray-300">أسنان <span class="mono">Z1</span></span>
+                <input id="gZ1" type="number" value="24" class="w-full px-3 py-2 rounded-lg bg-gray-900 border border-gray-700 text-white mono" />
+              </label>
+              <label class="space-y-1">
+                <span class="text-gray-300">أسنان <span class="mono">Z2</span></span>
+                <input id="gZ2" type="number" value="40" class="w-full px-3 py-2 rounded-lg bg-gray-900 border border-gray-700 text-white mono" />
+              </label>
+              <label class="space-y-1">
+                <span class="text-gray-300">تردد <span class="mono">f1 (Hz)</span></span>
+                <input id="gF1" type="number" step="0.1" value="25" class="w-full px-3 py-2 rounded-lg bg-gray-900 border border-gray-700 text-white mono" />
+              </label>
+            </div>
+            <button onclick="calculateGear()" class="w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-obsidian font-bold text-sm transition">
+              حساب Fe و Fco
+            </button>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
+              <div class="p-2.5 rounded-lg bg-gray-900 border border-gray-800">
+                <div class="text-gray-400 mono">Fe (Hz)</div>
+                <div id="resFe" class="mono font-bold text-amber-400 text-sm">--</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-gray-900 border border-gray-800">
+                <div class="text-gray-400 mono">Rapport</div>
+                <div id="resRatio" class="mono font-bold text-white text-sm">--</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-gray-900 border border-gray-800">
+                <div class="text-gray-400 mono">PPCM / PGCD</div>
+                <div id="resPpcm" class="mono font-bold text-cyan-400 text-sm">--</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-gray-900 border border-gray-800">
+                <div class="text-gray-400 mono">Fco (Hz)</div>
+                <div id="resFco" class="mono font-bold text-emerald-400 text-sm">--</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Belt Calc -->
+          <div class="card p-5 space-y-4">
+            <h3 class="text-base font-bold text-white">حاسبة السيور (<span class="ltr text-cyan-400 text-sm">Courroies: Fc</span>)</h3>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <label class="space-y-1">
+                <span class="text-gray-300"><span class="mono">N1 (RPM)</span></span>
+                <input id="cN1" type="number" value="1500" class="w-full px-2.5 py-2 rounded-lg bg-gray-900 border border-gray-700 text-white mono" />
+              </label>
+              <label class="space-y-1">
+                <span class="text-gray-300"><span class="mono">D1 (mm)</span></span>
+                <input id="cD1" type="number" value="200" class="w-full px-2.5 py-2 rounded-lg bg-gray-900 border border-gray-700 text-white mono" />
+              </label>
+              <label class="space-y-1">
+                <span class="text-gray-300"><span class="mono">D2 (mm)</span></span>
+                <input id="cD2" type="number" value="320" class="w-full px-2.5 py-2 rounded-lg bg-gray-900 border border-gray-700 text-white mono" />
+              </label>
+              <label class="space-y-1">
+                <span class="text-gray-300"><span class="mono">L (mm)</span></span>
+                <input id="cL" type="number" value="1800" class="w-full px-2.5 py-2 rounded-lg bg-gray-900 border border-gray-700 text-white mono" />
+              </label>
+            </div>
+            <button onclick="calculateBelt()" class="w-full py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-obsidian font-bold text-sm transition">
+              حساب تردد مرور السير Fc
+            </button>
+            <div class="grid grid-cols-2 gap-2 text-center text-xs">
+              <div class="p-2.5 rounded-lg bg-gray-900 border border-gray-800">
+                <div class="text-gray-400 mono">Fc1 (Hz) — Trapézoïdale</div>
+                <div id="resFc1" class="mono font-bold text-cyan-400 text-sm">--</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-gray-900 border border-gray-800">
+                <div class="text-gray-400 mono">N2 (RPM)</div>
+                <div id="resN2" class="mono font-bold text-emerald-400 text-sm">--</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MODULE 5 ==================== -->
+    <section id="mod5" class="module-panel hidden space-y-6">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <span class="mono text-xs text-cyan-400 uppercase tracking-wider">Préparation Examen</span>
+          <h2 class="text-xl sm:text-2xl font-bold text-white mt-0.5">محاكي الامتحان والكويز التفاعلي (<span class="ltr text-cyan-300">Simulateur d'Examen & Quiz</span>)</h2>
+        </div>
+        <button onclick="markTopicMastered('mod5')" class="px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-semibold transition">
+          ✓ تحديد المحاكي كمُتقَن
+        </button>
+      </div>
+
+      <!-- Exact PDF Exercises -->
+      <div class="space-y-4">
+        <h3 class="text-base font-bold text-white">أولاً: الحل المفصل للتمارين الرسمية من المحاضرات (خطوة بخطوة)</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="pdfExercisesGrid">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Interactive MCQ Quiz -->
+      <div class="card p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-800 pb-3">
+          <div>
+            <h3 class="text-base font-bold text-white">ثانياً: كويز تشخيص الأعطال (<span class="ltr text-cyan-400 text-sm">Quiz QCM Chapitres 1–3</span>)</h3>
+            <p class="text-xs text-gray-400">أجب عن الأسئلة لاختبار جاهزيتك للامتحان — يُحفظ تقدمك تلقائياً.</p>
+          </div>
+          <div class="px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 text-xs mono font-bold">
+            Score: <span id="quizScore">0</span> / <span id="quizTotal">0</span>
+          </div>
+        </div>
+
+        <div id="quizContainer" class="space-y-5">
+          <!-- Populated by JS -->
+        </div>
+
+        <div class="flex justify-end">
+          <button onclick="resetQuiz()" class="px-4 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 border border-gray-700 text-xs font-semibold text-gray-200 transition">
+            إعادة تشغيل الكويز
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 text-center text-xs text-gray-500 border-t border-gray-800/60 mt-8">
+    <span class="ltr font-mono">VibroDiag Studio</span> • مخصص لطلبة السنة الرابعة هندسة ميكانيكية (<span class="ltr">Fabrication Mécanique et Maintenance</span>) — جامعة فرحات عباس سطيف 1
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. STATE, COUNTDOWN & MASTERY (localStorage)
+    // =========================================================================
+    const EXAM_DATE = new Date('2027-01-18T11:30:00+01:00').getTime();
+    let masteredTopics = JSON.parse(localStorage.getItem('vibrodiag_mastered') || '[]');
+    const ALL_TOPICS = ['mod1', 'mod2', 'mod3', 'mod4', 'mod5'];
+
+    function updateCountdown() {
+      const now = Date.now();
+      const diff = Math.max(0, EXAM_DATE - now);
+      const d = Math.floor(diff / (1000 * 60 * 60 * 24));
+      const h = Math.floor((diff / (1000 * 60 * 60)) % 24);
+      const m = Math.floor((diff / (1000 * 60)) % 60);
+      document.getElementById('examCountdown').textContent = `${d}j ${h}h ${m}m`;
+    }
+    updateCountdown();
+    setInterval(updateCountdown, 30000);
+
+    function updateMasteryUI() {
+      const pct = Math.round((masteredTopics.length / ALL_TOPICS.length) * 100);
+      document.getElementById('masteryPill').textContent = `${pct}%`;
+      document.getElementById('masteryBar').style.width = `${pct}%`;
+    }
+    function markTopicMastered(id) {
+      if (!masteredTopics.includes(id)) {
+        masteredTopics.push(id);
+        localStorage.setItem('vibrodiag_mastered', JSON.stringify(masteredTopics));
+        updateMasteryUI();
+      }
+    }
+    updateMasteryUI();
+
+    // Tab Navigation
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.module-panel').forEach(p => p.classList.add('hidden'));
+        btn.classList.add('active');
+        const target = btn.getAttribute('data-tab');
+        document.getElementById(target).classList.remove('hidden');
+        if (target === 'mod2') {
+          drawTrendCurve();
+          runSimulation();
+        }
+        if (target === 'mod3') {
+          drawAllFaultMiniSpectra();
+        }
+      });
+    });
+
+    // =========================================================================
+    // 2. MODULE 1: DECISION TREE & 8 PILLARS
+    // =========================================================================
+    const STRATEGIES = {
+      root: {
+        title: 'قرار اختيار استراتيجية الصيانة',
+        fr: 'Défaillance ?',
+        badge: 'نقطة البداية',
+        color: 'cyan',
+        def: 'يُطرح السؤال الأول لتحديد نوع الصيانة: هل وقع عطل بالفعل أم أننا نهدف لمنع وقوعه؟',
+        ex: 'المقارنة بين إصلاح محرك توقف فجأة (Corrective) أو مراقبة اهتزازاته لتفادي التوقف (Préventive).'
+      },
+      corrective: {
+        title: 'الصيانة التصحيحية',
+        fr: 'Maintenance corrective',
+        badge: 'بعد حدوث العطل',
+        color: 'red',
+        def: 'مجموع العمليات المنجزة بعد اكتشاف عطل (Défaillance) لإعادة الآلة إلى حالة تسمح لها بأداء وظيفتها المطلوبة.',
+        ex: 'استبدال مدحرجة منهارة أو لحام حامل انكسر أثناء الإنتاج.'
+      },
+      palliative: {
+        title: 'الصيانة الإسعافية (المؤقتة)',
+        fr: 'Maintenance palliative',
+        badge: 'مؤقتة / Dépannage',
+        color: 'red',
+        def: 'إصلاح مؤقت يسمح للمعدة بأداء وظيفتها بشكل جزئي أو كامل لفترة محدودة ريثما يتم التدخل النهائي.',
+        ex: 'ربط أنبوب متسرب برباط مؤقت (Collier) أو تشغيل خط إنتاج بسرعة مخفضة.'
+      },
+      curative: {
+        title: 'الصيانة العلاجية (النهائية)',
+        fr: 'Maintenance curative',
+        badge: 'نهائية / Réparation',
+        color: 'red',
+        def: 'إصلاح دائم يعيد الآلة إلى حالتها الأصلية أو إلى مستوى أداء يضمن عملها الموثوق.',
+        ex: 'تغيير عمود إدارة تالف أو طقم مدحرجات كامل وضبط التمحور.'
+      },
+      amelioration: {
+        title: 'الصيانة العلاجية التحسينية',
+        fr: "Maintenance curative d'amélioration",
+        badge: 'تطوير بعد عطل',
+        color: 'red',
+        def: 'تدخل نهائي يتجاوز مجرد الإصلاح لتعديل التصميم أو المادة بهدف منع تكرار نفس العطل.',
+        ex: 'استبدال مدحرجة قياسية بأخرى ذات قدرة تحمل أعلى لتفادي الانهيار المتكرر.'
+      },
+      preventive: {
+        title: 'الصيانة الوقائية',
+        fr: 'Maintenance préventive',
+        badge: 'قبل حدوث العطل',
+        color: 'emerald',
+        def: 'عمليات تُنفَّذ وفق فترات زمنية أو معايير محددة بهدف تقليل احتمال تعطل الآلة أو تدهور أدائها.',
+        ex: 'التشحيم الدوري، استبدال الفلاتر، والمراقبة بالاهتزازات.'
+      },
+      systematique: {
+        title: 'الصيانة الوقائية الدورية (المنتظمة)',
+        fr: 'Maintenance préventive systématique',
+        badge: 'وفق الزمن / العداد',
+        color: 'emerald',
+        def: 'صيانة تُجرى حسب جدول زمني ثابت أو عدد ساعات تشغيل محدد، بغض النظر عن الحالة الفعلية للقطعة.',
+        ex: 'تغيير زيت المحرك كل 1000 ساعة تشغيل أو استبدال سير التوقيت كل سنة.'
+      },
+      conditionnelle: {
+        title: 'الصيانة الوقائية الشرطية',
+        fr: 'Maintenance préventive conditionnelle',
+        badge: 'بالمراقبة والتشخيص',
+        color: 'emerald',
+        def: 'صيانة مشروطة ببلوغ مؤشر فيزيائي (اهتزاز، حرارة، زيت، انبعاث صوتي) لعتبة إنذار محددة مسبقاً.',
+        ex: 'تبديل مدحرجة عندما يتجاوز عامل Kurtosis القيمة 4.0 أو يرتفع مستوى السرعة RMS.'
+      }
+    };
+
+    function selectStrategy(key) {
+      document.querySelectorAll('.tree-node').forEach(n => n.classList.remove('active'));
+      const btn = document.querySelector(`.tree-node[data-strat="${key}"]`);
+      if (btn) btn.classList.add('active');
+      const s = STRATEGIES[key];
+      const badgeCls = s.color === 'red' ? 'bg-red-500/15 text-red-300 border-red-500/40' :
+                       s.color === 'emerald' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40' :
+                       'bg-cyan-500/15 text-cyan-300 border-cyan-500/40';
+      document.getElementById('strategyDetail').innerHTML = `
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <h4 class="text-base font-bold text-white">${s.title}</h4>
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${badgeCls}">${s.badge}</span>
+        </div>
+        <div class="ltr mono text-xs text-cyan-400">${s.fr}</div>
+        <p class="text-xs sm:text-sm text-gray-300 leading-relaxed">${s.def}</p>
+        <div class="p-3 rounded-lg bg-gray-950/70 border border-gray-800 text-xs text-gray-300">
+          <span class="font-bold text-amber-400">مثال صناعي: </span>${s.ex}
+        </div>
+      `;
+    }
+    selectStrategy('root');
+
+    const PILLARS = [
+      {
+        id: 'vib', name: 'الاهتزازات والضوضاء', fr: 'Vibrations / Bruits',
+        desc: 'التقنية الأساسية لتشخيص الآلات الدوارة (0–25 kHz) باستخدام مقياس التسارع (Accéléromètre) وتحليل FFT.',
+        extra: '<div class="text-xs text-cyan-300">تكشف: Balourd, Délignage, Desserrage, Engrenages, Roulements.</div>'
+      },
+      {
+        id: 'ir', name: 'التصوير الحراري بالأشعة تحت الحمراء', fr: 'Thermographie IR',
+        desc: 'قياس درجة الحرارة عن بُعد عبر الإشعاع الكهرومغناطيسي لكشف نقاط السخونة غير الطبيعية (الربط الكهربائي، العزل، الاحتكاك).',
+        extra: `
+          <div class="space-y-1.5">
+            <div class="text-[11px] text-gray-400">الطيف الكهرومغناطيسي (مقارنة الأشعة تحت الحمراء بالضوء المرئي):</div>
+            <div class="h-7 rounded-lg overflow-hidden flex text-[10px] mono font-bold border border-gray-700 ltr">
+              <div class="w-[55%] bg-gradient-to-r from-red-900 to-red-500 flex items-center justify-center text-white">IR: 3 THz – 405 THz</div>
+              <div class="w-[30%] bg-gradient-to-r from-red-400 via-green-400 to-blue-500 flex items-center justify-center text-obsidian">Visible: 405–705 THz</div>
+              <div class="w-[15%] bg-purple-700 flex items-center justify-center text-white">UV</div>
+            </div>
+          </div>`
+      },
+      {
+        id: 'us', name: 'الأمواج فوق الصوتية و EA', fr: 'Ultrasons (US) & Émission acoustique',
+        desc: 'كشف الترددات العالية جداً (20–100 kHz) الناتجة عن تسرب الغازات، نقص التزييت، أو التشققات المبكرة.',
+        extra: `
+          <div class="p-3 rounded-lg bg-gray-950/70 border border-amber-500/30 text-xs space-y-2">
+            <div class="font-bold text-amber-300 ltr">Principe de l'Hétérodynage:</div>
+            <div class="flex flex-wrap items-center justify-center gap-2 ltr mono text-[11px]">
+              <span class="px-2 py-1 rounded bg-amber-500/20 text-amber-200 border border-amber-500/40">Ultrason: 20 – 100 kHz</span>
+              <span class="text-gray-400">→ [Mélangeur] →</span>
+              <span class="px-2 py-1 rounded bg-emerald-500/20 text-emerald-200 border border-emerald-500/40">Signal audible: 50 Hz – 3 kHz</span>
+            </div>
+          </div>`
+      },
+      {
+        id: 'oil', name: 'تحليل الزيوت', fr: 'Analyse des huiles',
+        desc: 'فحص حالة الزيت والآلة (في الموقع أو المخبر) لتحديد التآكل المعدني والتلوث وتدهور الخصائص الكيميائية.',
+        extra: '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-[11px] mono"><div class="p-2 rounded bg-gray-950 border border-gray-800 text-cyan-300">NF T 60-100</div><div class="p-2 rounded bg-gray-950 border border-gray-800 text-amber-300">TAN / TBN</div><div class="p-2 rounded bg-gray-950 border border-gray-800 text-emerald-300">ISO 4406</div><div class="p-2 rounded bg-gray-950 border border-gray-800 text-purple-300">Ferrographie</div></div>'
+      },
+      {
+        id: 'curr', name: 'تحليل تيارات الساكن', fr: 'Analyse des courants statoriques',
+        desc: 'تقنية غير تطفلية لمراقبة المحركات الكهربائية عبر رصد تعديل الطور (<span class="mono">fs ± fn</span>) الناتج عن أعطال القضبان أو اللامركزية.',
+        extra: '<div class="mono text-xs text-cyan-300 ltr">Fréquences caractéristiques: fs ± fn (glissement & anomalies rotoriques)</div>'
+      },
+      {
+        id: 'ext', name: 'التحليل الخارجي', fr: 'Analyse externe',
+        desc: 'الفحص البصري، الشمّي واللمسي المنهجي لاكتشاف التسربات، الروائح غير الطبيعية، والاهتزازات المحسوسة.',
+        extra: '<div class="text-xs text-gray-400">أول خط دفاع يومي قبل اللجوء لأجهزة القياس المتقدمة.</div>'
+      },
+      {
+        id: 'proc', name: 'معاملات العملية', fr: 'Paramètres de procès',
+        desc: 'مراقبة الضغط، التدفق، درجة الحرارة، السرعة والاستهلاك الكهربائي لربط الأداء بحالة الآلة.',
+        extra: '<div class="text-xs text-gray-400">مثال: انخفاض ضغط المضخة مع ارتفاع التيار يشير لتآكل أو انسداد.</div>'
+      },
+      {
+        id: 'endo', name: 'التنظير الداخلي', fr: 'Endoscopie',
+        desc: 'فحص بصري مباشر للتجاويف الداخلية المغلقة (علب السرعة، التوربينات، المحركات) دون الحاجة للتفكيك.',
+        extra: '<div class="text-xs text-gray-400">يختصر وقت التوقف ويوثّق حالة الأسنان والمدحرجات بالصور.</div>'
+      }
+    ];
+
+    function renderPillars() {
+      const container = document.getElementById('pillarButtons');
+      container.innerHTML = PILLARS.map((p, idx) => `
+        <button onclick="selectPillar('${p.id}')" data-pillar="${p.id}" class="pillar-btn px-3 py-2.5 rounded-xl border text-right text-xs font-semibold transition ${idx === 0 ? 'bg-cyan-500/15 border-cyan-500 text-cyan-200' : 'bg-gray-900 border-gray-800 text-gray-300 hover:border-gray-600'}">
+          <div class="truncate">${p.name}</div>
+          <div class="ltr mono text-[10px] text-gray-400 truncate mt-0.5">${p.fr}</div>
+        </button>
+      `).join('');
+      selectPillar('vib');
+    }
+
+    function selectPillar(id) {
+      document.querySelectorAll('.pillar-btn').forEach(b => {
+        const active = b.getAttribute('data-pillar') === id;
+        b.className = `pillar-btn px-3 py-2.5 rounded-xl border text-right text-xs font-semibold transition ${active ? 'bg-cyan-500/15 border-cyan-500 text-cyan-200' : 'bg-gray-900 border-gray-800 text-gray-300 hover:border-gray-600'}`;
+      });
+      const p = PILLARS.find(x => x.id === id);
+      document.getElementById('pillarDetail').innerHTML = `
+        <div>
+          <h4 class="text-base font-bold text-white">${p.name}</h4>
+          <div class="ltr mono text-xs text-cyan-400">${p.fr}</div>
+        </div>
+        <p class="text-xs sm:text-sm text-gray-300 leading-relaxed">${p.desc}</p>
+        ${p.extra}
+      `;
+    }
+    renderPillars();
+
+    // =========================================================================
+    // 3. MODULE 2: LIVE SIGNAL & FFT SIMULATOR (CANVAS API)
+    // =========================================================================
+    let currentPreset = 'harmonic';
+    const PRESETS = {
+      harmonic:  { fr: 25, noise: 0.02, shock: 0.0 },
+      gaussian:  { fr: 25, noise: 0.85, shock: 0.0 },
+      spalling:  { fr: 25, noise: 0.12, shock: 3.4 },
+      unbalance: { fr: 25, noise: 0.05, shock: 0.0 },
+      misalign:  { fr: 25, noise: 0.05, shock: 0.0 },
+      looseness: { fr: 25, noise: 0.08, shock: 0.4 }
+    };
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentPreset = btn.getAttribute('data-preset');
+        const cfg = PRESETS[currentPreset];
+        document.getElementById('sliderFr').value = cfg.fr;
+        document.getElementById('sliderNoise').value = cfg.noise;
+        document.getElementById('sliderShock').value = cfg.shock;
+        runSimulation();
+      });
+    });
+
+    ['sliderFr', 'sliderNoise', 'sliderShock'].forEach(id => {
+      document.getElementById(id).addEventListener('input', runSimulation);
+    });
+
+    function gaussianRand() {
+      let u = 0, v = 0;
+      while (u === 0) u = Math.random();
+      while (v === 0) v = Math.random();
+      return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+    }
+
+    function runSimulation() {
+      const fr = parseFloat(document.getElementById('sliderFr').value);
+      const noiseLvl = parseFloat(document.getElementById('sliderNoise').value);
+      const shockAmp = parseFloat(document.getElementById('sliderShock').value);
+
+      document.getElementById('valFr').textContent = `${fr} Hz (${Math.round(fr * 60)} RPM)`;
+      document.getElementById('valNoise').textContent = noiseLvl.toFixed(2);
+      document.getElementById('valShock').textContent = shockAmp.toFixed(2);
+
+      const N = 256;
+      const fs = fr * 12; // Nyquist = 6 * fr
+      const signal = new Float64Array(N);
+
+      for (let i = 0; i < N; i++) {
+        const t = i / fs;
+        let x = 0;
+        if (currentPreset === 'harmonic') {
+          x = Math.sin(2 * Math.PI * fr * t);
+        } else if (currentPreset === 'gaussian') {
+          x = gaussianRand() * 0.5;
+        } else if (currentPreset === 'spalling') {
+          x = 0.25 * Math.sin(2 * Math.PI * fr * t);
+          if (i % 48 === 6 || i % 48 === 7) x += (i % 48 === 6 ? 1 : -0.5) * shockAmp;
+        } else if (currentPreset === 'unbalance') {
+          x = 1.8 * Math.sin(2 * Math.PI * fr * t);
+        } else if (currentPreset === 'misalign') {
+          x = 0.6 * Math.sin(2 * Math.PI * fr * t) + 1.1 * Math.sin(2 * Math.PI * 2 * fr * t) + 0.55 * Math.sin(2 * Math.PI * 3 * fr * t) + 0.35 * Math.sin(2 * Math.PI * 4 * fr * t);
+        } else if (currentPreset === 'looseness') {
+          x = 0.9 * Math.sin(2 * Math.PI * fr * t) + 0.5 * Math.sin(2 * Math.PI * 0.5 * fr * t) + 0.45 * Math.sin(2 * Math.PI * 1.5 * fr * t) + 0.35 * Math.sin(2 * Math.PI * 2.5 * fr * t) + 0.4 * Math.sin(2 * Math.PI * 2 * fr * t);
+          x = Math.max(-1.6, Math.min(1.6, x)); // clipped signal
+        }
+
+        // Add slider noise & manual shocks
+        x += gaussianRand() * noiseLvl * 0.4;
+        if (currentPreset !== 'spalling' && shockAmp > 0 && i % 64 === 10) {
+          x += shockAmp;
+        }
+        signal[i] = x;
+      }
+
+      // Compute Statistics
+      let mean = 0, maxV = -Infinity, minV = Infinity;
+      for (let i = 0; i < N; i++) {
+        mean += signal[i];
+        if (signal[i] > maxV) maxV = signal[i];
+        if (signal[i] < minV) minV = signal[i];
+      }
+      mean /= N;
+      const xc = Math.max(Math.abs(maxV), Math.abs(minV));
+      const xcc = maxV - minV;
+
+      let m2 = 0, m3 = 0, m4 = 0, sumSq = 0;
+      for (let i = 0; i < N; i++) {
+        const d = signal[i] - mean;
+        const d2 = d * d;
+        m2 += d2;
+        m3 += d2 * d;
+        m4 += d2 * d2;
+        sumSq += signal[i] * signal[i];
+      }
+      m2 /= N; m3 /= N; m4 /= N;
+      const rms = Math.sqrt(sumSq / N);
+      const std = Math.sqrt(m2) || 1e-6;
+      const fc = xc / (rms || 1e-6);
+      const sk = m3 / Math.pow(std, 3);
+      const ku = m4 / Math.pow(std, 4);
+
+      document.getElementById('statXc').textContent = xc.toFixed(2);
+      document.getElementById('statXcc').textContent = xcc.toFixed(2);
+      document.getElementById('statRms').textContent = rms.toFixed(2);
+      document.getElementById('statVar').textContent = m2.toFixed(2);
+      document.getElementById('statFc').textContent = fc.toFixed(2);
+      document.getElementById('statSk').textContent = sk.toFixed(2);
+      document.getElementById('statKu').textContent = ku.toFixed(2);
+
+      const kuEl = document.getElementById('statKu');
+      const badge = document.getElementById('kuBadge');
+      if (ku < 2.2) {
+        kuEl.className = 'mono text-3xl font-extrabold text-emerald-400';
+        badge.className = 'inline-block px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40';
+        badge.textContent = 'Bon harmonique (≈ 1.5)';
+      } else if (ku <= 3.2) {
+        kuEl.className = 'mono text-3xl font-extrabold text-emerald-300';
+        badge.className = 'inline-block px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40';
+        badge.textContent = 'Bon aléatoire (2.8 – 3.2)';
+      } else if (ku <= 4.0) {
+        kuEl.className = 'mono text-3xl font-extrabold text-amber-400';
+        badge.className = 'inline-block px-3 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-500/40';
+        badge.textContent = 'Élevé — مراقبة (3.2 – 4.0)';
+      } else {
+        kuEl.className = 'mono text-3xl font-extrabold text-red-400';
+        badge.className = 'inline-block px-3 py-1 rounded-full text-xs font-bold bg-red-500/15 text-red-300 border border-red-500/40';
+        badge.textContent = 'Critique — صدمات (> 4.0)';
+      }
+
+      drawTimeCanvas(signal, maxV, minV);
+
+      // Compute DFT magnitude spectrum (0..N/2)
+      const half = N / 2;
+      const mag = new Float64Array(half);
+      let maxMag = 0.01;
+      for (let k = 0; k < half; k++) {
+        let re = 0, im = 0;
+        for (let n = 0; n < N; n++) {
+          const ang = (2 * Math.PI * k * n) / N;
+          re += signal[n] * Math.cos(ang);
+          im -= signal[n] * Math.sin(ang);
+        }
+        const m = (2 / N) * Math.sqrt(re * re + im * im);
+        mag[k] = m;
+        if (m > maxMag) maxMag = m;
+      }
+      drawFftCanvas(mag, maxMag, fs, N, fr);
+    }
+
+    function drawTimeCanvas(signal, maxV, minV) {
+      const c = document.getElementById('timeCanvas');
+      if (!c) return;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = c.getBoundingClientRect();
+      if (rect.width === 0) return;
+      c.width = rect.width * dpr;
+      c.height = 190 * dpr;
+      const ctx = c.getContext('2d');
+      ctx.scale(dpr, dpr);
+      const w = rect.width, h = 190;
+
+      ctx.clearRect(0, 0, w, h);
+      // Grid
+      ctx.strokeStyle = '#1f2937';
+      ctx.lineWidth = 1;
+      for (let y = 1; y < 4; y++) {
+        ctx.beginPath(); ctx.moveTo(0, (h * y) / 4); ctx.lineTo(w, (h * y) / 4); ctx.stroke();
+      }
+      // Zero line
+      ctx.strokeStyle = '#374151';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+      ctx.setLineDash([]);
+
+      const amp = Math.max(1.2, Math.abs(maxV), Math.abs(minV)) * 1.15;
+      ctx.strokeStyle = '#06b6d4';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i < signal.length; i++) {
+        const x = (i / (signal.length - 1)) * w;
+        const y = h / 2 - (signal[i] / amp) * (h / 2 - 12);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    function drawFftCanvas(mag, maxMag, fs, N, fr) {
+      const c = document.getElementById('fftCanvas');
+      if (!c) return;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = c.getBoundingClientRect();
+      if (rect.width === 0) return;
+      c.width = rect.width * dpr;
+      c.height = 190 * dpr;
+      const ctx = c.getContext('2d');
+      ctx.scale(dpr, dpr);
+      const w = rect.width, h = 190;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = '#1f2937';
+      for (let y = 1; y < 4; y++) {
+        ctx.beginPath(); ctx.moveTo(0, (h * y) / 4); ctx.lineTo(w, (h * y) / 4); ctx.stroke();
+      }
+
+      const barW = Math.max(2, (w / mag.length) - 1);
+      for (let k = 1; k < mag.length; k++) {
+        const x = (k / mag.length) * w;
+        const bh = (mag[k] / maxMag) * (h - 32);
+        const f = (k * fs) / N;
+        const ratio = f / fr;
+        const isHarm = Math.abs(ratio - Math.round(ratio)) < 0.12 && ratio <= 5.5;
+        ctx.fillStyle = isHarm ? '#f59e0b' : '#06b6d4';
+        ctx.fillRect(x, h - 22 - bh, barW, bh);
+      }
+
+      // Labels 1x..5x
+      ctx.fillStyle = '#9ca3af';
+      ctx.font = '10px JetBrains Mono';
+      ctx.textAlign = 'center';
+      for (let m = 1; m <= 5; m++) {
+        const x = (m / 6) * w;
+        ctx.fillText(`${m}×`, x, h - 6);
+      }
+    }
+
+    function drawTrendCurve() {
+      const c = document.getElementById('trendCanvas');
+      if (!c) return;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = c.getBoundingClientRect();
+      if (rect.width === 0) return;
+      c.width = rect.width * dpr;
+      c.height = 210 * dpr;
+      const ctx = c.getContext('2d');
+      ctx.scale(dpr, dpr);
+      const w = rect.width, h = 210;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Threshold lines
+      const drawLine = (y, color, label) => {
+        ctx.strokeStyle = color;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = color;
+        ctx.font = '10px Cairo, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(label, 8, y - 4);
+      };
+      drawLine(h * 0.65, '#10b981', 'Niveau normal');
+      drawLine(h * 0.42, '#f59e0b', "Niveau d'alarme");
+      drawLine(h * 0.20, '#ef4444', 'Niveau de danger / Incident');
+
+      // Exponential degradation curve
+      ctx.strokeStyle = '#06b6d4';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (let i = 0; i <= 100; i++) {
+        const t = i / 100;
+        const x = 16 + t * (w - 32);
+        const y = h * 0.72 - Math.pow(t, 3.2) * (h * 0.62);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Annotations
+      ctx.fillStyle = '#e5e7eb';
+      ctx.font = '10px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Développement', w * 0.45, h * 0.85);
+      ctx.fillText('Période critique', w * 0.75, h * 0.85);
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath(); ctx.arc(w - 22, h * 0.12, 5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // =========================================================================
+    // 4. MODULE 3: FAULT ATLAS WITH MINI SPECTRA
+    // =========================================================================
+    const FAULTS = [
+      {
+        id: 'balourd', title: 'عدم التوازن (Balourd)', fr: 'Statique / Couple / Dynamique',
+        peaks: [0, 1.0, 0.12, 0.05, 0.04, 0.02],
+        color: '#06b6d4',
+        rule: 'هيمنة واضحة للتردد 1×RPM في الاتجاهين القطريين (Radial). لتحليل الفرق بين Balourd statique و couple و dynamique يجب قياس الطور (Phase P1 vs P2).'
+      },
+      {
+        id: 'delignage', title: 'سوء التمحور (Délignage)', fr: 'Parallèle / Angulaire / Combiné',
+        peaks: [0, 0.55, 1.0, 0.65, 0.45, 0.25],
+        color: '#f59e0b',
+        rule: 'Parallèle: سيطرة 2× و3× و4× قطرياً. Angulaire: اهتزاز محوري (Axial) قوي عند 1× و2×. ظهور قمة 5× يُعد تحذيراً خطيراً.'
+      },
+      {
+        id: 'courroie', title: 'السيور (Courroies)', fr: 'Trapézoïdales & Crantées',
+        peaks: [0.3, 0.8, 0.2, 0.75, 0.2, 0.65],
+        color: '#10b981',
+        rule: 'مشط توافقي عند تردد مرور السير Fc, 2Fc, 3Fc... مع احتمال حدوث ظاهرة الخفقان (Battement) عند تقارب السرعات أو تآكل السير.'
+      },
+      {
+        id: 'desserrage', title: 'الارتخاء والخلوص (Desserrage & Jeu)', fr: 'Sous-harmoniques & Signal écrêté',
+        peaks: [0.55, 0.9, 0.5, 0.8, 0.45, 0.6],
+        color: '#ef4444',
+        rule: 'إشارة زمنية مقطوعة القمم (écrêté) وظهور تحت-توافقيات مميزة عند 0.5×, 1.5×, 2.5× بالإضافة إلى التوافقيات الكاملة.'
+      },
+      {
+        id: 'engrenage', title: 'المسننات (Engrenages)', fr: "Fréquence d'engrènement Fe",
+        peaks: [0.1, 0.2, 0.45, 1.0, 0.45, 0.15],
+        color: '#a855f7',
+        rule: 'القاعدتان الذهبيتان: مقارنة سعة المشط الجانبي (Bandes latérales) مع Fe، وإجراء Zoom غير متناظر لرصد التعديل بالصدمات.'
+      },
+      {
+        id: 'roulement', title: 'المدحرجات (Roulements)', fr: 'BPFO / BPFI / BSF / FTF',
+        peaks: [0.25, 0.15, 0.7, 0.2, 0.6, 0.4],
+        color: '#f97316',
+        rule: 'مراحل التدهور: تشقق دقيق (HF) ← شقوق ← إشارات LF. كسر القفص عند FTF ≈ 0.4×fr، وعيب الكرة BSF معدّل بـ FTF.'
+      }
+    ];
+
+    function renderFaultAtlas() {
+      const grid = document.getElementById('faultAtlasGrid');
+      grid.innerHTML = FAULTS.map(f => `
+        <div class="card card-hover p-4 space-y-3 flex flex-col justify-between">
+          <div class="space-y-1">
+            <h3 class="text-sm sm:text-base font-bold text-white">${f.title}</h3>
+            <div class="ltr mono text-[11px] text-cyan-400">${f.fr}</div>
+          </div>
+          <canvas id="mini_${f.id}" height="100" class="rounded-lg bg-[#090d16] border border-gray-800"></canvas>
+          <p class="text-xs text-gray-300 leading-relaxed">${f.rule}</p>
+        </div>
+      `).join('');
+    }
+    renderFaultAtlas();
+
+    function drawAllFaultMiniSpectra() {
+      FAULTS.forEach(f => {
+        const c = document.getElementById(`mini_${f.id}`);
+        if (!c) return;
+        const dpr = window.devicePixelRatio || 1;
+        const rect = c.getBoundingClientRect();
+        if (rect.width === 0) return;
+        c.width = rect.width * dpr;
+        c.height = 100 * dpr;
+        const ctx = c.getContext('2d');
+        ctx.scale(dpr, dpr);
+        const w = rect.width, h = 100;
+        ctx.clearRect(0, 0, w, h);
+
+        ctx.strokeStyle = '#1f2937';
+        ctx.beginPath(); ctx.moveTo(0, h - 14); ctx.lineTo(w, h - 14); ctx.stroke();
+
+        const n = f.peaks.length;
+        f.peaks.forEach((p, idx) => {
+          const x = ((idx + 0.5) / n) * w;
+          const bh = p * (h - 28);
+          ctx.fillStyle = f.color;
+          ctx.fillRect(x - 6, h - 14 - bh, 12, bh);
+        });
+      });
+    }
+
+    // =========================================================================
+    // 5. MODULE 4: ENGINEERING CALCULATORS
+    // =========================================================================
+    function loadBearingPreset() {
+      document.getElementById('bN').value = 23;
+      document.getElementById('bFr').value = 5.37;
+      document.getElementById('bUnit').value = 'hz';
+      document.getElementById('bDB').value = 18.2;
+      document.getElementById('bDR').value = 160.0;
+      document.getElementById('bBeta').value = 15;
+      document.getElementById('bType').value = 3.333;
+      document.getElementById('bC').value = 180;
+      document.getElementById('bP').value = 20;
+      calculateBearing();
+    }
+
+    function calculateBearing() {
+      const n = parseFloat(document.getElementById('bN').value) || 0;
+      let fr = parseFloat(document.getElementById('bFr').value) || 0;
+      const unit = document.getElementById('bUnit').value;
+      if (unit === 'rpm') fr = fr / 60;
+      const db = parseFloat(document.getElementById('bDB').value) || 0;
+      const dr = parseFloat(document.getElementById('bDR').value) || 1;
+      const beta = (parseFloat(document.getElementById('bBeta').value) || 0) * Math.PI / 180;
+      const p = parseFloat(document.getElementById('bType').value) || 3;
+      const C = parseFloat(document.getElementById('bC').value) || 0;
+      const P = parseFloat(document.getElementById('bP').value) || 1;
+
+      const r = (db / dr) * Math.cos(beta);
+      const bpfo = (n / 2) * fr * (1 - r);
+      const bpfi = (n / 2) * fr * (1 + r);
+      const bsf = (dr / (2 * db)) * fr * (1 - r * r);
+      const ftfIn = (fr / 2) * (1 - r);
+      const ftfOut = (fr / 2) * (1 + r);
+
+      const L10rev = Math.pow(C / P, p);
+      const rpm = fr * 60;
+      const L10h = rpm > 0 ? (1e6 * L10rev) / (60 * rpm) : 0;
+
+      document.getElementById('resBPFO').textContent = bpfo.toFixed(2);
+      document.getElementById('resBPFI').textContent = bpfi.toFixed(2);
+      document.getElementById('resBSF').textContent = bsf.toFixed(2);
+      document.getElementById('resFTF').textContent = ftfIn.toFixed(2);
+      document.getElementById('resFTFout').textContent = `${ftfOut.toFixed(2)} Hz`;
+      document.getElementById('resL10').textContent = `${L10rev.toFixed(1)} ×10⁶ rev | ${Math.round(L10h).toLocaleString()} h`;
+    }
+
+    function gcd(a, b) {
+      a = Math.abs(Math.round(a)); b = Math.abs(Math.round(b));
+      while (b) { const t = b; b = a % b; a = t; }
+      return a || 1;
+    }
+
+    function calculateGear() {
+      const z1 = Math.max(1, parseInt(document.getElementById('gZ1').value, 10) || 1);
+      const z2 = Math.max(1, parseInt(document.getElementById('gZ2').value, 10) || 1);
+      const f1 = parseFloat(document.getElementById('gF1').value) || 0;
+      const fe = z1 * f1;
+      const ratio = z2 / z1;
+      const pgcd = gcd(z1, z2);
+      const ppcm = (z1 * z2) / pgcd;
+      const fco = fe / ppcm;
+
+      document.getElementById('resFe').textContent = fe.toFixed(2);
+      document.getElementById('resRatio').textContent = ratio.toFixed(2);
+      document.getElementById('resPpcm').textContent = `${ppcm} / ${pgcd}`;
+      document.getElementById('resFco').textContent = fco.toFixed(3);
+    }
+
+    function calculateBelt() {
+      const n1 = parseFloat(document.getElementById('cN1').value) || 0;
+      const d1 = parseFloat(document.getElementById('cD1').value) || 0;
+      const d2 = parseFloat(document.getElementById('cD2').value) || 1;
+      const L = parseFloat(document.getElementById('cL').value) || 1;
+      const fc1 = (n1 / 60) * ((Math.PI * d1) / L);
+      const n2 = n1 * (d1 / d2);
+
+      document.getElementById('resFc1').textContent = `${fc1.toFixed(2)} Hz`;
+      document.getElementById('resN2').textContent = `${n2.toFixed(0)} RPM`;
+    }
+    calculateBearing();
+    calculateGear();
+    calculateBelt();
+
+    // =========================================================================
+    // 6. MODULE 5: PDF EXERCISES & INTERACTIVE QUIZ
+    // =========================================================================
+    const PDF_EXERCISES = [
+      {
+        title: 'Chapitre 02 — Moto-ventilateur',
+        data: 'محرك 1489 tr/min (24.89 Hz)، مروحة 1164 tr/min (19.43 Hz). السعة ارتفعت من 0.003g إلى 0.06g.',
+        steps: '1) حساب تردد الدوران: f = N / 60.\n2) مقارنة السعتين: 0.06g / 0.003g = 20 ضعف!\n3) النتيجة: وجود عيب خطير يتطلب تدخلاً عاجلاً وتحديد مصدره الطيفي عند تردد المروحة أو المحرك.'
+      },
+      {
+        title: 'Chapitre 03 — Exercice 1',
+        data: 'سرعة الدوران 1800 rpm (30 Hz). القياس المحوري Axial = 5 mm/s، القياس القطري Radial = 4 mm/s عند 30 Hz.',
+        steps: '1) f_r = 1800 / 60 = 30 Hz.\n2) القياس المحوري (5 mm/s) أعلى من القطري (4 mm/s) عند 1×RPM.\n3) التشخيص: سوء تمحور زاوي (Désalignement angulaire) أو انحناء عمود (Arbre courbé).'
+      },
+      {
+        title: 'Chapitre 03 — Exercice 2',
+        data: 'سرعة الدوران 1800 rpm (30 Hz). القياس القطري: 0.2g عند 30 Hz و 0.3g عند 60 Hz.',
+        steps: '1) f_r = 30 Hz و 2×f_r = 60 Hz.\n2) قمة 2×RPM (0.3g) أعلى من قمة 1×RPM (0.2g) في الاتجاه القطري.\n3) التشخيص: سوء تمحور موازٍ (Désalignement parallèle).'
+      },
+      {
+        title: 'Chapitre 03 — Exercice 3',
+        data: 'سرعة الدوران 1800 rpm. مقارنة النقطتين B و C على نفس المحرك.',
+        steps: '1) عند ظهور دلالات التمحور الموازي بين مسندي المحرك نفسيهما.\n2) التشخيص: سوء تمحور موازٍ للمحرك بين مسنديه (Mauvais lignage parallèle du moteur entre ses propres paliers).'
+      }
+    ];
+
+    function renderExercises() {
+      const grid = document.getElementById('pdfExercisesGrid');
+      grid.innerHTML = PDF_EXERCISES.map((ex, i) => `
+        <div class="card p-4 space-y-2.5">
+          <h4 class="text-sm font-bold text-cyan-300 ltr">${ex.title}</h4>
+          <p class="text-xs text-gray-300">${ex.data}</p>
+          <button onclick="document.getElementById('sol_${i}').classList.toggle('hidden')" class="px-3 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-[11px] font-semibold text-amber-300">
+            إظهار / إخفاء الحل خطوة بخطوة
+          </button>
+          <pre id="sol_${i}" class="hidden whitespace-pre-wrap text-xs text-emerald-300 bg-gray-950 p-3 rounded-lg border border-emerald-500/30 font-sans leading-relaxed">${ex.steps}</pre>
+        </div>
+      `).join('');
+    }
+    renderExercises();
+
+    const QUIZ = [
+      {
+        q: 'أي تقنية مراقبة تعمل في نطاق تردد 20 kHz إلى أكثر من 1 MHz وتكون مناسبة لبدايات التشقق والسرعات البطيئة؟',
+        opts: ['Analyse vibratoire', 'Émission acoustique (EA)', 'Thermographie IR', 'Endoscopie'],
+        ans: 1,
+        exp: 'الانبعاث الصوتي (EA) يرصد الموجات المرنة العابرة بين 20 kHz و 1 MHz بعيداً عن الضوضاء الميكانيكية.'
+      },
+      {
+        q: 'ما هي القيمة الطبيعية لمعامل Kurtosis (Ku) لإشارة توافقية سليمة؟',
+        opts: ['≈ 1.5', '2.8 – 3.2', '3.5 – 4.0', '> 4.0'],
+        ans: 0,
+        exp: 'الإشارة التوافقية (جيبية) السليمة تعطي دائماً Kurtosis يقارب 1.5، بينما العشوائية تعطي ≈ 3.0.'
+      },
+      {
+        q: 'لماذا لا يكفي طيف الترددات وحده للتمييز بين Balourd statique و Balourd couple؟',
+        opts: [
+          'لأن كلاهما يعطي قمة مهيمنة عند 1×RPM ويجب قياس الطور (Phase)',
+          'لأن Balourd couple يظهر عند 2×RPM فقط',
+          'لأن الطيف لا يعمل على المحركات الكهربائية',
+          'لأن Balourd statique يظهر في الانبعاث الصوتي فقط'
+        ],
+        ans: 0,
+        exp: 'كل أنواع عدم التوازن تعطي قمة عند 1×RPM، والطور (P1 vs P2) هو الذي يفرق بينها.'
+      },
+      {
+        q: 'ما هو التردد المميز لكسر قفص المدحرجة (Cage rupture) تقريباً؟',
+        opts: ['FTF ≈ 0.4×fr', 'BPFO', 'Fe', '2×fr'],
+        ans: 0,
+        exp: 'تردد دوران القفص FTF يقع عادةً حول 0.4 مرة من تردد دوران العمود fr.'
+      }
+    ];
+
+    let quizAnswers = {};
+    function renderQuiz() {
+      document.getElementById('quizTotal').textContent = QUIZ.length;
+      const box = document.getElementById('quizContainer');
+      box.innerHTML = QUIZ.map((item, qi) => `
+        <div class="p-4 rounded-xl bg-gray-900/70 border border-gray-800 space-y-3">
+          <div class="text-sm font-bold text-white"><span class="mono text-cyan-400">Q${qi + 1}.</span> ${item.q}</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            ${item.opts.map((opt, oi) => `
+              <button onclick="answerQuiz(${qi}, ${oi})" id="qbtn_${qi}_${oi}" class="text-right px-3 py-2 rounded-lg border border-gray-700 bg-gray-950 hover:border-cyan-500 text-xs text-gray-200 transition">
+                ${opt}
+              </button>
+            `).join('')}
+          </div>
+          <div id="qexp_${qi}" class="hidden text-xs p-2.5 rounded-lg border"></div>
+        </div>
+      `).join('');
+    }
+    function answerQuiz(qi, oi) {
+      if (quizAnswers[qi] !== undefined) return;
+      quizAnswers[qi] = oi;
+      const item = QUIZ[qi];
+      const correct = oi === item.ans;
+      const btn = document.getElementById(`qbtn_${qi}_${oi}`);
+      btn.className = correct
+        ? 'text-right px-3 py-2 rounded-lg border border-emerald-500 bg-emerald-500/20 text-xs text-emerald-200 font-bold'
+        : 'text-right px-3 py-2 rounded-lg border border-red-500 bg-red-500/20 text-xs text-red-200 font-bold';
+      if (!correct) {
+        document.getElementById(`qbtn_${qi}_${item.ans}`).className =
+          'text-right px-3 py-2 rounded-lg border border-emerald-500 bg-emerald-500/15 text-xs text-emerald-300 font-bold';
+      }
+      const exp = document.getElementById(`qexp_${qi}`);
+      exp.classList.remove('hidden');
+      exp.className = correct
+        ? 'text-xs p-2.5 rounded-lg border border-emerald-500/40 bg-emerald-950/30 text-emerald-200'
+        : 'text-xs p-2.5 rounded-lg border border-red-500/40 bg-red-950/30 text-red-200';
+      exp.textContent = (correct ? '✓ إجابة صحيحة! ' : '✗ إجابة غير صحيحة. ') + item.exp;
+
+      const score = Object.keys(quizAnswers).filter(k => quizAnswers[k] === QUIZ[k].ans).length;
+      document.getElementById('quizScore').textContent = score;
+    }
+    function resetQuiz() {
+      quizAnswers = {};
+      document.getElementById('quizScore').textContent = '0';
+      renderQuiz();
+    }
+    renderQuiz();
+
+    // Handle Resize cleanly
+    window.addEventListener('resize', () => {
+      if (!document.getElementById('mod2').classList.contains('hidden')) {
+        runSimulation();
+        drawTrendCurve();
+      }
+      if (!document.getElementById('mod3').classList.contains('hidden')) {
+        drawAllFaultMiniSpectra();
+      }
+    });
+  </script>
+</body>
+</html>
